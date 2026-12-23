@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Sudoku sin ayudas</title>
-<meta name="claude:search" content="Sudoku clásico de 9x9 sin ayudas: no resalta filas ni números iguales, no cuenta errores ni da pistas. Se elige la dificultad, se anotan números y notas a lápiz, y solo al llenar el tablero se puede revisar. Aspecto moderno y minimalista, con modo claro y modo oscuro y acento coral. Juego de lógica, sudoku puzzle game.">
+<title>Sudoku</title>
+<meta name="claude:search" content="Sudoku clásico de 9x9 sin ayudas: no resalta filas ni números iguales, no cuenta errores ni da pistas. Se elige la dificultad, de fácil a extremo, se anotan números y notas a lápiz, y solo al llenar el tablero se puede revisar. Aspecto moderno y minimalista, con modo claro y modo oscuro y acento azul. Juego de lógica, sudoku puzzle game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#121214);--ink:light-dark(#1b1b1f,#f1f0ee);--paper:light-dark(#fff,#1e1e22);--line:light-dark(#dddbd7,#38383f);--bold:light-dark(#77757a,#85838c);--pen:light-dark(#d2361b,#ff8567);--tint:light-dark(#ffe4dc,#4a2a22);--on:light-dark(#fff,#1b1b1f)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#121214);--ink:light-dark(#1b1b1f,#f1f0ee);--paper:light-dark(#fff,#1e1e22);--line:light-dark(#dddbd7,#38383f);--bold:light-dark(#77757a,#85838c);--pen:light-dark(#1f5be0,#82b1ff);--tint:light-dark(#dce8ff,#20365f);--on:light-dark(#fff,#1b1b1f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -17,7 +17,7 @@ button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer;touch-ac
 :focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<header><h1>Sudoku sin ayudas</h1><button id="mode">Modo oscuro</button></header>
+<header><h1>Sudoku</h1><button id="mode">Modo oscuro</button></header>
 <style>
 #play{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:24px;align-items:start}
 #board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));width:100%;max-width:min(600px,max(320px,calc(100dvh - 110px)));aspect-ratio:1;border:2px solid var(--bold);border-radius:16px;overflow:hidden;background:var(--paper);container-type:inline-size}
@@ -26,6 +26,7 @@ button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer;touch-ac
 #board .e{border-right:0}#board .f{border-bottom:0}
 #board .u{color:var(--pen);font-weight:500}
 #board [aria-pressed=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--pen)}#board button:focus{outline:0}
+@media(hover:hover){#board button:hover{box-shadow:inset 0 0 0 2px var(--pen)}}
 .n{display:grid;grid-template-columns:repeat(3,1fr);width:92%;height:92%;place-items:center;font-size:2.7cqw;font-weight:500}
 #side{display:grid;gap:12px}
 #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -44,7 +45,7 @@ button,select{font:inherit;color:inherit;min-height:44px;cursor:pointer;touch-ac
 <button id="check" hidden>Revisar</button>
 <p id="msg" role="status"></p>
 <label for="level">Dificultad</label>
-<div class="two"><select id="level"><option value="40">Fácil</option><option value="33">Medio</option><option value="28">Difícil</option><option value="25">Experto</option></select><button id="new">Nuevo</button></div>
+<div class="two"><select id="level"><option value="40">Fácil</option><option value="33">Medio</option><option value="28">Difícil</option><option value="25">Experto</option><option value="22">Extremo</option></select><button id="new">Nuevo</button></div>
 </div></div></main>
 <script>
 {
@@ -84,11 +85,29 @@ const make=clues=>{
   }
   return g;
 };
+// Casillas que quedan vacías usando solo deducciones directas (única opción o único lugar)
+const units=[...Array(9).keys()].flatMap(k=>[i=>(i/9|0)===k,i=>i%9===k,i=>box(i)===k]).map(f=>[...Array(81).keys()].filter(f));
+const stuck=p=>{
+  const g=p.slice(),peers=g.map((_,i)=>[...new Set(units.filter(u=>u.includes(i)).flat())]);
+  const can=(i,v)=>!g[i]&&!peers[i].some(j=>g[j]===v);
+  for(let moved=true;moved;){
+    moved=false;
+    for(let i=0;i<81;i++){const o=[1,2,3,4,5,6,7,8,9].filter(v=>can(i,v));if(o.length===1){g[i]=o[0];moved=true}}
+    for(const u of units)for(let v=1;v<10;v++){const o=u.filter(i=>can(i,v));if(o.length===1){g[o[0]]=v;moved=true}}
+  }
+  return g.filter(v=>!v).length;
+};
+// Extremo: de varios candidatos con pocos números, el que más se traba con deducciones directas
+const extreme=()=>{
+  let best,top=-1;
+  for(const t=Date.now();Date.now()-t<400||top<1;){const g=make(22),k=stuck(g);if(k>top){best=g;top=k}}
+  return best;
+};
 const valid=v=>[...v.keys()].every(i=>v[i]&&!v.some((x,j)=>j!==i&&x===v[i]&&((j/9|0)===(i/9|0)||j%9===i%9||box(j)===box(i))));
 // --- fin lógica ---
 const $=i=>document.getElementById(i),KEY='sudoku-sin-ayudas';
 let s,sel=40,note=false;
-const fresh=()=>{const g=make(+$('level').value);return{g,v:g.slice(),n:Array(81).fill(0),h:[]}};
+const fresh=()=>{const c=+$('level').value,g=c===22?extreme():make(c);return{g,v:g.slice(),n:Array(81).fill(0),h:[]}};
 const snap=()=>JSON.stringify({g:s.g,v:s.v,n:s.n});
 const push=()=>{s.h.push(snap());if(s.h.length>200)s.h.shift()};
 const state=()=>({...s,sel,note,level:$('level').value});
